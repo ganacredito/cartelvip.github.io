@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Rasca y Gana</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#0E1830;--ink-2:#16233F;--gold:#F5B62B;--gold-deep:#D89413;--mint:#2ED18F;--paper:#FFFFFF;--muted:#93A1BC;--line:rgba(255,255,255,.08);--radius:20px;}
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{font-family:'Inter',sans-serif;background:radial-gradient(1200px 700px at 50% -10%, #1D2C4F 0%, var(--ink) 55%);color:var(--paper);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px 16px 40px;overflow-x:hidden;}
+  header{width:100%;max-width:520px;display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .coin{width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 32% 30%, #FFE49A, var(--gold) 55%, var(--gold-deep));display:flex;align-items:center;justify-content:center;font-family:'Bricolage Grotesque';font-weight:800;color:#5c3d00;font-size:18px;box-shadow:0 4px 14px rgba(245,182,43,.35), inset 0 -3px 6px rgba(0,0,0,.18);}
+  header h1{font-family:'Bricolage Grotesque';font-weight:700;font-size:19px}
+  header small{display:block;color:var(--muted);font-size:11.5px;font-weight:500;margin-top:1px}
+
+  .stage{width:100%;max-width:520px;display:none;flex-direction:column;align-items:center;margin-top:18px}
+  .stage.visible{display:flex}
+  .hint{color:var(--muted);font-size:13.5px;margin-bottom:14px;text-align:center;line-height:1.5}
+  .hint b{color:var(--gold);font-weight:600}
+
+  .card-wrap{position:relative;width:100%;aspect-ratio:16/10;max-width:520px;border-radius:var(--radius);box-shadow:0 24px 60px rgba(0,0,0,.45);}
+  .prize-face{position:absolute;inset:0;border-radius:var(--radius);background:linear-gradient(160deg,#FFFDF6,#FDF3D7);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#3a2c05;text-align:center;padding:20px;overflow:hidden;}
+  .prize-face .label{font-size:12px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;color:#a07a14}
+  .prize-face .amount{font-family:'Bricolage Grotesque';font-weight:800;font-size:clamp(38px,11vw,64px);line-height:1;color:#211703}
+  .prize-face .msg{font-size:14px;font-weight:500;color:#6b5410;max-width:88%}
+  .prize-face.lose{background:linear-gradient(160deg,#F4F6FB,#E3E8F2)}
+  .prize-face.lose .label{color:#7a86a0}.prize-face.lose .amount{font-size:clamp(26px,7vw,40px);color:#2c3650}.prize-face.lose .msg{color:#5c688a}
+
+  canvas.scratch{position:absolute;inset:0;width:100%;height:100%;border-radius:var(--radius);cursor:grab;touch-action:none;}
+  canvas.scratch:active{cursor:grabbing}
+
+  .progress{margin-top:14px;width:100%;height:6px;border-radius:99px;background:var(--ink-2);overflow:hidden;border:1px solid var(--line);}
+  .progress span{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--gold-deep),var(--gold));transition:width .15s}
+  .progress-label{font-size:11.5px;color:var(--muted);margin-top:6px}
+
+  .claim{margin-top:20px;width:100%;max-width:440px;background:var(--ink-2);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:none}
+  .claim.visible{display:block}
+  .claim .c-label{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:6px}
+  .claim .code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;word-break:break-all;color:var(--gold)}
+  .claim .btn-copy{margin-top:10px;width:100%;background:linear-gradient(180deg,#FFD35C,var(--gold));color:#3a2c05;border:none;border-radius:12px;padding:11px;font-weight:600;font-size:14px;cursor:pointer}
+  .claim p{font-size:12.5px;color:var(--muted);margin-top:10px;line-height:1.5}
+
+  .screen{width:100%;max-width:420px;margin-top:50px;display:none;flex-direction:column;align-items:center;text-align:center;gap:12px}
+  .screen.visible{display:flex}
+  .screen .big{font-family:'Bricolage Grotesque';font-weight:800;font-size:24px;line-height:1.3}
+  .screen p{color:var(--muted);font-size:14px;line-height:1.6}
+  .ticket{background:var(--ink-2);border:1px solid var(--line);border-radius:18px;padding:22px 26px;width:100%;max-width:340px}
+  .ticket .t-amount{font-family:'Bricolage Grotesque';font-weight:800;font-size:38px;color:var(--gold)}
+  .ticket .t-amount.zero{color:var(--muted);font-size:22px}
+
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--ink-2);border:1px solid var(--line);color:var(--paper);padding:12px 20px;border-radius:14px;font-size:14px;transition:transform .3s;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.4);}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  .confetti{position:fixed;inset:0;pointer-events:none;z-index:40}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="coin">$</div>
+  <div><h1 id="brandName">Rasca y Gana</h1><small>Un intento por persona · ¡Suerte!</small></div>
+</header>
+
+<!-- Enlace inválido -->
+<div class="screen visible" id="scrInvalid">
+  <div class="big">Enlace no válido</div>
+  <p>Este enlace de rasca y gana no es correcto o está incompleto. Pide al organizador que te reenvíe tu enlace personal.</p>
+</div>
+
+<!-- Ya jugado en este dispositivo -->
+<div class="screen" id="scrDone">
+  <div class="big">Ya usaste tu tarjeta</div>
+  <div class="ticket"><div class="t-amount" id="doneAmount"></div></div>
+  <p id="doneMsg"></p>
+  <div class="claim visible" id="doneClaim" style="margin-top:8px">
+    <div class="c-label">Tu código de premio</div>
+    <div class="code" id="doneCode"></div>
+    <button class="btn-copy" id="doneCopy">Copiar código</button>
+  </div>
+</div>
+
+<!-- Juego -->
+<div class="stage" id="scrGame">
+  <p class="hint">Raspa con tu <b>dedo</b> (celular) o el <b>mouse</b> (PC).<br>Solo tienes <b>una tarjeta</b>.</p>
+  <div class="card-wrap">
+    <div class="prize-face" id="prizeFace">
+      <div class="label" id="prizeLabel">¡FELICIDADES!</div>
+      <div class="amount" id="prizeAmount"></div>
+      <div class="msg" id="prizeMsg"></div>
+    </div>
+    <canvas class="scratch" id="scratch" aria-label="Tarjeta para raspar"></canvas>
+  </div>
+  <div class="progress"><span id="bar"></span></div>
+  <div class="progress-label" id="pct">0% raspado</div>
+  <div class="claim" id="claim">
+    <div class="c-label">Tu código de premio — muéstralo para reclamar</div>
+    <div class="code" id="claimCode"></div>
+    <button class="btn-copy" id="claimCopy">Copiar código</button>
+    <p id="claimText"></p>
+  </div>
+</div>
+
+<canvas class="confetti" id="confetti"></canvas>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  /* Hash cyrb53 (determinista, mismo resultado en generador y verificador) */
+  function cyrb53(str, seed){
+    seed = seed||0;
+    var h1=0xdeadbeef^seed, h2=0x41c6ce57^seed;
+    for(var i=0;i<str.length;i++){
+      var ch=str.charCodeAt(i);
+      h1=Math.imul(h1^ch,2654435761); h2=Math.imul(h2^ch,1597334677);
+    }
+    h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);
+    h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+    return (4294967296*(2097151&h2)+(h1>>>0)).toString(16).padStart(14,'0');
+  }
+  function b64uDecode(s){
+    s=s.replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4)s+='=';
+    return decodeURIComponent(escape(atob(s)));
+  }
+  function toast(m){var t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(function(){t.classList.remove('show');},2200);}
+  function fmt(cur,a){return cur+' '+Number(a).toLocaleString('es-BO');}
+  function show(id){['scrInvalid','scrDone','scrGame'].forEach(function(s){document.getElementById(s).classList.remove('visible');});document.getElementById(id).classList.add('visible');}
+
+  /* Leer token de la URL: ?t=DATA.SIG  (o d= & s=) */
+  var params=new URLSearchParams(location.search);
+  var token=params.get('t');
+  var dataPart, sigPart;
+  if(token && token.indexOf('.')>0){ var i=token.lastIndexOf('.'); dataPart=token.slice(0,i); sigPart=token.slice(i+1); }
+  else { dataPart=params.get('d'); sigPart=params.get('s'); }
+
+  var ticket=null;
+  try{ if(dataPart){ ticket=JSON.parse(b64uDecode(dataPart)); } }catch(e){ ticket=null; }
+
+  if(!ticket || !ticket.id || ticket.amount==null){ show('scrInvalid'); return; }
+
+  var cur=ticket.cur||'Bs';
+  var brand=ticket.br||'Rasca y Gana';
+  var win=Number(ticket.amount)>0;
+  var fullCode=dataPart+'.'+sigPart;
+  document.getElementById('brandName').textContent=brand;
+
+  /* Vencimiento opcional */
+  if(ticket.exp && Date.now()>Number(ticket.exp)){
+    show('scrInvalid');
+    document.querySelector('#scrInvalid .big').textContent='Promoción vencida';
+    document.querySelector('#scrInvalid p').textContent='Este enlace ya expiró. Consulta con el organizador por la próxima promoción.';
+    return;
+  }
+
+  /* ¿Ya se jugó este ticket en este dispositivo? */
+  var storeKey='rasca_played_'+ticket.id;
+  var prev=null;
+  try{ prev=localStorage.getItem(storeKey); }catch(e){}
+  if(prev){
+    var da=document.getElementById('doneAmount');
+    da.textContent=win?fmt(cur,ticket.amount):'Sin premio'; da.classList.toggle('zero',!win);
+    document.getElementById('doneMsg').textContent=win?('Muestra este código en '+brand+' para reclamar tu premio.'):('Gracias por participar en '+brand+'.');
+    document.getElementById('doneCode').textContent=fullCode;
+    document.getElementById('doneClaim').style.display=win?'block':'none';
+    document.getElementById('doneCopy').addEventListener('click',function(){copy(fullCode);});
+    show('scrDone');
+    return;
+  }
+
+  /* Preparar tarjeta */
+  var face=document.getElementById('prizeFace');
+  face.classList.toggle('lose',!win);
+  document.getElementById('prizeLabel').textContent=win?'¡FELICIDADES!':'CASI...';
+  document.getElementById('prizeAmount').textContent=win?fmt(cur,ticket.amount):'Sigue intentando';
+  document.getElementById('prizeMsg').textContent=win?('Ganaste este premio en '+brand+'.'):'¡Gracias por participar!';
+  show('scrGame');
+
+  var canvas=document.getElementById('scratch'), ctx=canvas.getContext('2d');
+  var revealed=false, scratching=false, lastCheck=0;
+
+  function sizeCanvas(){var r=canvas.getBoundingClientRect();var dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=r.width*dpr;canvas.height=r.height*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);return r;}
+  function paintFoil(){
+    var r=sizeCanvas(),w=r.width,h=r.height;
+    ctx.globalCompositeOperation='source-over';
+    var g=ctx.createLinearGradient(0,0,w,h);
+    g.addColorStop(0,'#E9C766');g.addColorStop(.3,'#C79A2E');g.addColorStop(.55,'#F3D98B');g.addColorStop(.8,'#B8871F');g.addColorStop(1,'#E5BE55');
+    ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+    var sh=ctx.createLinearGradient(0,0,w,0);
+    sh.addColorStop(.35,'rgba(255,255,255,0)');sh.addColorStop(.5,'rgba(255,255,255,.35)');sh.addColorStop(.65,'rgba(255,255,255,0)');
+    ctx.fillStyle=sh;ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='rgba(120,85,10,.12)';for(var i=0;i<Math.floor(w*h/160);i++){ctx.fillRect(Math.random()*w,Math.random()*h,1.4,1.4);}
+    ctx.fillStyle='rgba(80,55,5,.85)';ctx.textAlign='center';
+    ctx.font='800 '+Math.max(20,w*0.055)+'px "Bricolage Grotesque",sans-serif';ctx.fillText('RASPA AQUÍ',w/2,h/2-6);
+    ctx.font='600 '+Math.max(11,w*0.026)+'px Inter,sans-serif';ctx.fillText('desliza para descubrir tu premio',w/2,h/2+Math.max(16,w*0.045));
+    canvas.style.transition='none';canvas.style.opacity=1;canvas.style.pointerEvents='auto';
+  }
+  function scratchAt(cx2,cy){var r=canvas.getBoundingClientRect();var x=cx2-r.left,y=cy-r.top,rad=Math.max(18,r.width*0.045);ctx.globalCompositeOperation='destination-out';ctx.beginPath();ctx.arc(x,y,rad,0,Math.PI*2);ctx.fill();}
+  function scratchedPercent(){var w=canvas.width,h=canvas.height,st=6,d=ctx.getImageData(0,0,w,h).data,c=0,t=0;for(var y=0;y<h;y+=st){for(var x=0;x<w;x+=st){t++;if(d[(y*w+x)*4+3]<40)c++;}}return t?(c/t)*100:0;}
+  function updateProgress(force){var now=Date.now();if(!force&&now-lastCheck<200)return;lastCheck=now;var p=scratchedPercent();document.getElementById('bar').style.width=Math.min(100,p)+'%';document.getElementById('pct').textContent=Math.round(Math.min(100,p))+'% raspado';if(p>=55&&!revealed)reveal();}
+  function reveal(){
+    revealed=true;
+    canvas.style.transition='opacity .6s';canvas.style.opacity=0;canvas.style.pointerEvents='none';
+    document.getElementById('bar').style.width='100%';document.getElementById('pct').textContent='¡Premio revelado!';
+    try{localStorage.setItem(storeKey,String(Date.now()));}catch(e){}
+    if(win){
+      launchConfetti();
+      document.getElementById('claimCode').textContent=fullCode;
+      document.getElementById('claimText').textContent='Envía o muestra este código en '+brand+' para reclamar tu premio. Es único y solo se puede usar una vez.';
+      document.getElementById('claim').classList.add('visible');
+    }
+  }
+  function copy(txt){
+    if(navigator.clipboard){navigator.clipboard.writeText(txt).then(function(){toast('Código copiado');},function(){toast('Copia manual');});}
+    else{toast('Copia manual');}
+  }
+  document.getElementById('claimCopy').addEventListener('click',function(){copy(fullCode);});
+
+  canvas.addEventListener('pointerdown',function(e){if(revealed)return;scratching=true;canvas.setPointerCapture(e.pointerId);scratchAt(e.clientX,e.clientY);updateProgress();});
+  canvas.addEventListener('pointermove',function(e){if(!scratching||revealed)return;scratchAt(e.clientX,e.clientY);updateProgress();});
+  window.addEventListener('pointerup',function(){if(scratching){scratching=false;updateProgress(true);}});
+  var rt;window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(function(){if(!revealed)paintFoil();},200);});
+  requestAnimationFrame(paintFoil);
+
+  function launchConfetti(){
+    var c=document.getElementById('confetti'),cx=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;
+    var colors=['#F5B62B','#FFD35C','#2ED18F','#FFFFFF','#FF8B8B'],parts=[];
+    for(var i=0;i<140;i++){parts.push({x:Math.random()*c.width,y:-20-Math.random()*c.height*0.4,s:5+Math.random()*6,vy:2+Math.random()*3.5,vx:-1.5+Math.random()*3,rot:Math.random()*Math.PI,vr:-.1+Math.random()*.2,col:colors[Math.floor(Math.random()*colors.length)]});}
+    var t0=Date.now();(function tick(){cx.clearRect(0,0,c.width,c.height);parts.forEach(function(p){p.x+=p.vx;p.y+=p.vy;p.rot+=p.vr;cx.save();cx.translate(p.x,p.y);cx.rotate(p.rot);cx.fillStyle=p.col;cx.fillRect(-p.s/2,-p.s/2,p.s,p.s*0.6);cx.restore();});if(Date.now()-t0<2800)requestAnimationFrame(tick);else cx.clearRect(0,0,c.width,c.height);})();
+  }
+})();
+</script>
+</body>
+</html>
